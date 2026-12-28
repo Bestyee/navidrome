@@ -20,3 +20,6 @@ music.old
 .worktrees
 .claude
 .agents
+
+# Local player launchers, test data and backups
+.local/

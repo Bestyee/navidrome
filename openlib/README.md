@@ -1,12 +1,12 @@
-# OpenLib 沉浸播放器
+# Navidrome 沉浸播放器
 
 基于 Navidrome v0.66.0（759695ae）官方 Web 前端，分支 `openlib/immersive-player`。定制内容集中在 `ui/src/immersive/`，其余接入点为艺人主页、底部播放器、曲目标题、个性化设置、翻译和歌词接口。官方程序和数据库均沿用原安装。此目录不包含登录凭据。
 
 ## 使用
 
 1. 确认本机原版 http://127.0.0.1:4533/app/ 已能打开。需要时使用原有的「启动音乐服务」。
-2. 本机当前 Windows 账号已配置登录自启。启动文件夹中的「OpenLib 音乐服务」会等待曲库和程序目录就绪，最长 60 秒，然后在后台启动 4533 和 4534，跳过已有监听的端口。不会自动打开浏览器。若 http://127.0.0.1:4534/openlib/health 仍无响应，在 OpenLib 目录双击「启动沉浸服务」。
-3. 在内置浏览器打开 http://127.0.0.1:4534/app/ 。也可以用「打开沉浸播放器」在系统默认浏览器打开。新浏览器首次使用需登录原账号。若页面已开着，在方便时刷新以载入新版本。
+2. 如果本机已配置 Windows 登录自启，启动文件夹中的「OpenLib 音乐服务」会等待曲库和程序目录就绪，最长 60 秒，然后在后台启动 4533 和 4534，跳过已有监听的端口。不会自动打开浏览器。若 http://127.0.0.1:4534/openlib/health 仍无响应，在仓库的 `.local` 目录双击「启动沉浸服务」。
+3. 在浏览器打开 http://127.0.0.1:4534/app/ 。也可以用「打开沉浸播放器」在系统默认浏览器打开。新浏览器首次使用需登录原账号。若页面已开着，在方便时刷新以载入新版本。
 4. 在桌面宽度的窗口中播放歌曲，点击底栏封面或歌名打开详情页。在底栏和详情页，单击歌手名打开歌手页，单击带唱片图标的专辑名打开专辑页。有独立歌手信息的合唱曲目可以逐位点击。顶部可切换黑胶唱片、专辑封面和纯歌词。右上角显示设置可以调整字体、字号、高亮颜色、动效和歌词偏移。正偏移让歌词提前显示。偏好保存在当前浏览器本地。
 5. 详情页会将以全角或半角竖线分隔的外文原文和中文译文上下分行显示。同一时间戳下的两行双语歌词也会成组显示，译文字号略小。两行同步高亮，点击任一行都能跳到该句。手动浏览后约 4.5 秒自动跟随，也可以点「回到当前歌词」。没有时间戳时可手动阅读。此功能只调整显示，不修改歌词文件，也不会联网补全翻译或歌词。
 6. 详情页从底栏向上滑入，停在 Navidrome 顶栏下方。点右上角全屏按钮可隐藏顶栏，退出全屏后自动恢复。全屏时鼠标静止 2.5 秒后自动隐藏顶部工具栏与底部播放栏。移动鼠标即可恢复，曲目信息和歌词保持原位。不支持系统全屏的浏览器会在当前标签页内展开，按 Esc 即可恢复顶栏。按 Esc、点左上角按钮或再点底栏封面或歌名，页面会向下滑出。关闭动效或启用系统减少动态效果后会直接切换。如已打开显示设置，Esc 先关闭设置。要恢复原操作，在头像菜单的个性化设置里选择「播放器模式 → 原版专辑页」。窄屏和电台沿用原操作。
@@ -28,11 +28,11 @@
 
 ## 在本机重新构建
 
-以下 PowerShell 命令从 OpenLib 根目录运行。已构建的版本无需重复安装。官方前端的安装脚本依赖 POSIX shell，因此单独用 build.mjs 复制 Workbox 并调用 Vite。重建期间请暂停使用 4534。
+以下 PowerShell 命令从仓库根目录运行。已安装 Node.js 24 和 npm 时可跳过第一行。已构建的版本无需重复安装。官方前端的安装脚本依赖 POSIX shell，因此单独用 build.mjs 复制 Workbox 并调用 Vite。重建期间请暂停使用 4534。
 
 ```powershell
-$env:Path = "$PWD\.tools\node-v24.24.0-win-x64;$env:Path"
-Set-Location -LiteralPath .\navidrome\ui
+$env:Path = "$PWD\..\.tools\node-v24.24.0-win-x64;$env:Path"
+Set-Location -LiteralPath .\ui
 npm.cmd ci --ignore-scripts --no-audit --no-fund
 node ..\openlib\build.mjs
 node node_modules/vitest/vitest.mjs run --maxWorkers=4
@@ -40,9 +40,52 @@ node node_modules/vitest/vitest.mjs run --maxWorkers=4
 node ..\openlib\server.mjs
 ```
 
-## 跟进官方更新
+## 同步官方版本
 
-- 4533 可以按官方流程独立升级。4534 从原版首页读取启动配置，并向原服务转发登录、曲库、封面和播放请求。若新版更改页面模板或接口，旧定制页可能失效，先用 4533 即可。
-- OpenLib 根目录的 `openlib-v0.66.0.patch` 包含本次源代码差异。从干净的同版本仓库根目录执行 `git apply --check ../openlib-v0.66.0.patch`，通过后用 `git apply ../openlib-v0.66.0.patch` 恢复。已有修改的目录无需重复应用。
-- 升级定制版时用 `git fetch origin tag vX.Y.Z` 获取目标版本，再用 `git worktree add -b openlib/test-vX.Y.Z ../navidrome-test vX.Y.Z` 单独检出。将示例版本号换成实际版本。在新目录先检查补丁，逐个处理冲突，核对构建脚本和配置模板。重新构建并验证登录、切歌、歌词同步、进度跳转与原版入口后再切换启动路径。
-- 启动快捷方式和本机 Git 的 GitHub 凭据助手使用本机绝对路径。移动 OpenLib 时同步更新快捷方式与 gh 的 Git 集成。不要把 .tools 或个人测试截图提交到上游。
+[个人 fork](https://github.com/Bestyee/navidrome) 的默认分支 `master` 保留官方历史。[openlib/immersive-player](https://github.com/Bestyee/navidrome/tree/openlib/immersive-player) 保存定制播放器，日常修改和推送都在这个分支进行。GitHub 上的 **Sync fork** 只用于 `master`。同步源码不会升级正在运行的程序。
+
+本地 `origin` 指向个人 fork，`upstream` 指向 [Navidrome 官方仓库](https://github.com/navidrome/navidrome)。重新克隆时在 GitHub 选择定制分支，或使用以下命令：
+
+```powershell
+git clone -b openlib/immersive-player https://github.com/Bestyee/navidrome.git
+Set-Location navidrome
+git remote add upstream https://github.com/navidrome/navidrome.git
+git remote set-url --push upstream DISABLED
+git config remote.pushDefault origin
+```
+
+### 更新官方基线
+
+在仓库根目录、当前分支为 `openlib/immersive-player` 时运行。以下操作只快进本地和个人 fork 的 `master`，不切换工作目录。任何一步报错都应暂停检查，避免强制推送。
+
+```powershell
+git fetch upstream refs/heads/master:refs/heads/master
+git push origin master:master
+git log --oneline HEAD..upstream/master
+```
+
+### 将稳定版合入定制分支
+
+先提交自己的修改，确认 `git status` 干净，并从[官方发布页](https://github.com/navidrome/navidrome/releases)选择与后端匹配的正式版。用实际标签替换下方的 `vX.Y.Z`。先在单独的工作目录合并，当前播放器继续使用原有构建。
+
+```powershell
+$version = 'vX.Y.Z'
+$trial = ".local/test-$version"
+git fetch upstream tag $version
+git worktree add -b "openlib/test-$version" $trial openlib/immersive-player
+git -C $trial merge --signoff --no-edit $version
+```
+
+如有冲突，在测试目录逐个解决并提交，或用 `git -C $trial merge --abort` 取消。合并成功后，用上节的 Node 环境在测试目录的 `ui` 下安装依赖、构建并运行测试。不要重复启动占用 4534 的服务。核对原版首页模板、登录、切歌、歌词同步、进度跳转和艺人页。验证通过后，回到原仓库根目录执行：
+
+```powershell
+git switch openlib/immersive-player
+git merge --ff-only "openlib/test-$version"
+git push origin openlib/immersive-player
+```
+
+构建产物不随 Git 合并。按上节步骤在主目录重新构建并按需重启 4534。4533 的官方后端需要单独升级，若页面模板或接口不兼容，可暂时使用官方页面。
+
+## 本机文件
+
+`.local/` 存放本机的快捷方式、验收截图、测试数据、日志和最初的 `openlib-v0.66.0.patch` 备份。补丁只对应初版，后续以 Git 历史为准。此目录不会随克隆下载。上一级目录的 `.tools/` 供多个项目共享，移动工具时需同步更新本机快捷方式和 Git 的凭据助手路径。
