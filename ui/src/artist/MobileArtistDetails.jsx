@@ -80,7 +80,7 @@ const useStyles = makeStyles(
   { name: 'NDMobileArtistDetails' },
 )
 
-const MobileArtistDetails = ({ biography, record }) => {
+const MobileArtistDetails = ({ biography, record, children }) => {
   const img = subsonic.getCoverArtUrl(record, 800)
   const [expanded, setExpanded] = useState(false)
   const classes = useStyles({ img, expanded })
@@ -120,6 +120,7 @@ const MobileArtistDetails = ({ biography, record }) => {
                 color="primary"
               />
             </Typography>
+            {children}
             {config.enableStarRating && (
               <RatingField
                 record={record}

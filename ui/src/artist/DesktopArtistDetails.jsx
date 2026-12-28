@@ -79,7 +79,7 @@ const useStyles = makeStyles(
   { name: 'NDDesktopArtistDetails' },
 )
 
-const DesktopArtistDetails = ({ artistInfo, record, biography }) => {
+const DesktopArtistDetails = ({ artistInfo, record, biography, children }) => {
   const [expanded, setExpanded] = useState(false)
   const classes = useStyles()
   const title = record.name
@@ -118,6 +118,7 @@ const DesktopArtistDetails = ({ artistInfo, record, biography }) => {
                 color="primary"
               />
             </Typography>
+            {children}
             {config.enableStarRating && (
               <div>
                 <RatingField

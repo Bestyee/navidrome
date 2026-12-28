@@ -4,22 +4,17 @@ import {
   useShowController,
   ShowContextProvider,
   useRecordContext,
-  useShowContext,
-  ReferenceManyField,
-  Pagination,
   Title as RaTitle,
 } from 'react-admin'
 import subsonic from '../subsonic'
-import AlbumGridView from '../album/AlbumGridView'
+import ArtistWorks from '../immersive/ArtistWorks'
 import MobileArtistDetails from './MobileArtistDetails'
 import DesktopArtistDetails from './DesktopArtistDetails'
 import {
-  useAlbumsPerPage,
   useResourceRefresh,
   useScrollRestoration,
   Title,
 } from '../common/index.js'
-import ArtistActions from './ArtistActions'
 import { makeStyles } from '@material-ui/core'
 
 const useStyles = makeStyles(
@@ -81,60 +76,27 @@ export const ArtistDetails = (props) => {
 
   const Component = isDesktop ? DesktopArtistDetails : MobileArtistDetails
   return (
-    <Component artistInfo={artistInfo} record={record} biography={biography} />
+    <Component artistInfo={artistInfo} record={record} biography={biography}>
+      {props.children}
+    </Component>
   )
 }
 
-const ArtistShowLayout = (props) => {
-  const showContext = useShowContext(props)
+const ArtistShowLayout = () => {
   const record = useRecordContext()
-  const { width } = props
-  const [, perPageOptions] = useAlbumsPerPage(width)
   const classes = useStyles()
-  useResourceRefresh('artist', 'album')
+  useResourceRefresh('artist', 'album', 'song')
   useScrollRestoration(!!record?.id)
-
-  const maxPerPage = 90
-  let perPage = 0
-  let pagination = null
-
-  // Use the main credit count instead of total count, as this is a precise measure
-  // of the number of albums where the artist is credited as an album artist OR
-  // artist
-  const count = record?.stats?.['maincredit']?.albumCount || 0
-
-  if (count > maxPerPage) {
-    perPage = Math.trunc(maxPerPage / perPageOptions[0]) * perPageOptions[0]
-    const rowsPerPageOptions = [1, 2, 3].map((option) =>
-      Math.trunc(option * (perPage / 3)),
-    )
-    // react-admin's Pagination on purpose: the common one would persist these sizes under the album grid's key
-    pagination = <Pagination rowsPerPageOptions={rowsPerPageOptions} />
-  }
-
+  if (!record) return null
   return (
     <>
-      {record && <RaTitle title={<Title subTitle={record.name} />} />}
-      {record && <ArtistDetails />}
-      {record && (
-        <div className={classes.actionsContainer}>
-          <ArtistActions record={record} className={classes.actions} />
-        </div>
-      )}
-      {record && (
-        <ReferenceManyField
-          {...showContext}
-          addLabel={false}
-          reference="album"
-          target="artist_id"
-          sort={{ field: 'max_year', order: 'ASC' }}
-          filter={{ artist_id: record?.id }}
-          perPage={perPage}
-          pagination={pagination}
-        >
-          <AlbumGridView {...props} />
-        </ReferenceManyField>
-      )}
+      <RaTitle title={<Title subTitle={record.name} />} />
+      <ArtistWorks
+        key={record.id}
+        record={record}
+        classes={classes}
+        Details={ArtistDetails}
+      />
     </>
   )
 }
@@ -143,7 +105,7 @@ const ArtistShow = withWidth()((props) => {
   const controllerProps = useShowController(props)
   return (
     <ShowContextProvider value={controllerProps}>
-      <ArtistShowLayout {...controllerProps} />
+      <ArtistShowLayout />
     </ShowContextProvider>
   )
 })

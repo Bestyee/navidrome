@@ -7,8 +7,10 @@ import { decisionService } from '../transcode'
 import useStyle from './styles'
 import { useDrag } from 'react-dnd'
 import { DraggableTypes } from '../consts'
+import { AlbumLink, CompactArtists } from '../immersive/TrackLinks'
 
-const AudioTitle = React.memo(({ audioInfo, gainInfo, isMobile }) => {
+const AudioTitle = React.memo((props) => {
+  const { audioInfo, gainInfo, isMobile, onOpen, onNavigate } = props
   const classes = useStyle()
   const className = classes.audioTitle
   const isDesktop = useMediaQuery('(min-width:810px)')
@@ -55,8 +57,25 @@ const AudioTitle = React.memo(({ audioInfo, gainInfo, isMobile }) => {
       ? `/playlist/${song.playlistId}/show`
       : `/album/${song.albumId}/show`
 
-  return (
-    <Link to={linkTo} className={className} ref={dragSongRef}>
+  const showLinks = isDesktop && !isMobile && !audioInfo.isRadio && onNavigate
+  const titleLink = (
+    <Link
+      to={linkTo}
+      className={className}
+      ref={dragSongRef}
+      onClick={(event) => {
+        if (
+          !isMobile &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.shiftKey &&
+          !event.altKey &&
+          event.button === 0 &&
+          onOpen?.(audioInfo)
+        )
+          event.preventDefault()
+      }}
+    >
       <span>
         <span className={clsx(classes.songTitle, 'songTitle')}>{title}</span>
         {isDesktop && (
@@ -68,7 +87,7 @@ const AudioTitle = React.memo(({ audioInfo, gainInfo, isMobile }) => {
           />
         )}
       </span>
-      {isMobile ? (
+      {showLinks ? null : isMobile ? (
         <>
           <span className={classes.songInfo}>
             <span className={'songArtist'}>{song.artist}</span>
@@ -86,6 +105,21 @@ const AudioTitle = React.memo(({ audioInfo, gainInfo, isMobile }) => {
         </span>
       )}
     </Link>
+  )
+  if (!showLinks) return titleLink
+  return (
+    <>
+      {titleLink}
+      <span className={clsx(className, classes.songInfo, 'ol-song-info')}>
+        <CompactArtists
+          key={audioInfo.trackId}
+          song={song}
+          onNavigate={onNavigate}
+        />
+        {song.album && <AlbumLink song={song} onNavigate={onNavigate} />}
+        {song.year ? <span className="ol-year">{song.year}</span> : null}
+      </span>
+    </>
   )
 })
 

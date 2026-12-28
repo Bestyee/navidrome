@@ -70,6 +70,13 @@ const startScan = (options) => httpClient(url('startScan', null, options))
 
 const getScanStatus = () => httpClient(url('getScanStatus'))
 
+const getLyricsBySongId = async (id, signal) => {
+  const { json } = await httpClient(url('getLyricsBySongId', id), { signal })
+  const result = json['subsonic-response']
+  if (result?.status !== 'ok') throw new Error('getLyricsBySongId failed')
+  return result.lyricsList?.structuredLyrics || []
+}
+
 const getNowPlaying = () => httpClient(url('getNowPlaying'))
 
 const getAvatarUrl = (username, size) =>
@@ -165,6 +172,7 @@ export default {
   startScan,
   getScanStatus,
   getNowPlaying,
+  getLyricsBySongId,
   getCoverArtUrl,
   getDiscCoverArtUrl,
   getAvatarUrl,

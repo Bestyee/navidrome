@@ -17,6 +17,8 @@ import useCurrentTheme from '../themes/useCurrentTheme'
 import config from '../config'
 import useStyle from './styles'
 import AudioTitle from './AudioTitle'
+import { ImmersivePlayer } from '../immersive/ImmersivePlayer'
+import { readPreferences } from '../immersive/preferences'
 import {
   clearQueue,
   currentPlaying,
@@ -132,6 +134,26 @@ const Player = () => {
     visible,
     enableCoverAnimation: config.enableCoverAnimation,
   })
+  const [stage, setStage] = useState(null)
+  const closeStage = useCallback(() => setStage(null), [])
+  const openStage = useCallback(
+    (info) => {
+      if (
+        !isDesktop ||
+        !info?.song ||
+        info.isRadio ||
+        readPreferences().mode === 'native'
+      )
+        return false
+      setStage((previous) => (previous ? null : info))
+      return true
+    },
+    [isDesktop],
+  )
+  useEffect(() => {
+    if (!visible || !isDesktop) closeStage()
+  }, [visible, isDesktop, closeStage])
+
   const showNotifications = useSelector(
     (state) => state.settings.notifications || false,
   )
@@ -227,6 +249,8 @@ const Player = () => {
       volumeFade: { fadeIn: 200, fadeOut: 200 },
       renderAudioTitle: (audioInfo, isMobile) => (
         <AudioTitle
+          onOpen={openStage}
+          onNavigate={closeStage}
           audioInfo={audioInfo}
           gainInfo={gainInfo}
           isMobile={isMobile}
@@ -235,7 +259,15 @@ const Player = () => {
       locale: locale(translate),
       sortableOptions: { delay: 200, delayOnTouchOnly: true },
     }),
-    [gainInfo, isDesktop, playerTheme, translate, playerState.mode],
+    [
+      gainInfo,
+      isDesktop,
+      playerTheme,
+      translate,
+      playerState.mode,
+      openStage,
+      closeStage,
+    ],
   )
 
   const options = useMemo(() => {
@@ -281,6 +313,13 @@ const Player = () => {
 
   const onAudioPlay = useCallback(
     (info) => {
+      setStage((previous) =>
+        previous && previous.uuid !== info.uuid
+          ? info.isRadio
+            ? null
+            : info
+          : previous,
+      )
       if (context && context.state !== 'running') {
         context.resume()
       }
@@ -324,17 +363,23 @@ const Player = () => {
     [context, dispatch, showNotifications, currentTrackId],
   )
 
-  const onAudioPlayTrackChange = useCallback(() => {
-    if (currentTrackId) {
-      subsonic.reportPlayback(
-        currentTrackId,
-        lastPositionMsRef.current,
-        'stopped',
+  const onAudioPlayTrackChange = useCallback(
+    (_, __, info) => {
+      setStage((previous) =>
+        previous && info?.song && !info.isRadio ? info : null,
       )
-    }
-    setHeartbeatTrackId(null)
-    setCurrentTrackId(null)
-  }, [currentTrackId])
+      if (currentTrackId) {
+        subsonic.reportPlayback(
+          currentTrackId,
+          lastPositionMsRef.current,
+          'stopped',
+        )
+      }
+      setHeartbeatTrackId(null)
+      setCurrentTrackId(null)
+    },
+    [currentTrackId],
+  )
 
   const onAudioPause = useCallback(
     (info) => {
@@ -366,11 +411,15 @@ const Player = () => {
     [dispatch, dataProvider, currentTrackId],
   )
 
-  const onCoverClick = useCallback((mode, audioLists, audioInfo) => {
-    if (mode === 'full' && audioInfo?.song?.albumId) {
-      window.location.href = `#/album/${audioInfo.song.albumId}/show`
-    }
-  }, [])
+  const onCoverClick = useCallback(
+    (mode, audioLists, audioInfo) => {
+      if (mode === 'full' && openStage(audioInfo)) return
+      if (mode === 'full' && audioInfo?.song?.albumId) {
+        window.location.href = `#/album/${audioInfo.song.albumId}/show`
+      }
+    },
+    [openStage],
+  )
 
   const onAudioError = useCallback(
     (error, currentPlayId, audioLists, audioInfo) => {
@@ -472,6 +521,13 @@ const Player = () => {
         onBeforeDestroy={onBeforeDestroy}
         getAudioInstance={setAudioInstance}
       />
+      {visible && isDesktop && (
+        <ImmersivePlayer
+          track={stage}
+          audio={audioInstance}
+          onClose={closeStage}
+        />
+      )}
       <GlobalHotKeys handlers={handlers} keyMap={keyMap} allowChanges />
     </ThemeProvider>
   )

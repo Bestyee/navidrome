@@ -49,12 +49,12 @@ describe('ArtistActions', () => {
     stats: { albumartist: { songCount: 3, albumCount: 1, size: 1024 } },
   }
 
-  const renderArtistActions = (record = defaultRecord) => {
+  const renderArtistActions = (record = defaultRecord, tracks) => {
     const theme = createTheme()
     return render(
       <TestContext>
         <ThemeProvider theme={theme}>
-          <ArtistActions record={record} />
+          <ArtistActions record={record} tracks={tracks} />
         </ThemeProvider>
       </TestContext>,
     )
@@ -98,6 +98,20 @@ describe('ArtistActions', () => {
         },
       },
     })
+  })
+
+  it('plays and shuffles only the credited tracks, including guest tracks', () => {
+    const data = { a: { id: 'a' }, b: { id: 'b' }, other: { id: 'other' } }
+    renderArtistActions(defaultRecord, { ids: ['b', 'a'], data })
+    fireEvent.click(screen.getByText('openlib.en.playAll'))
+    clickActionButton('shuffle')
+    expect(mockGetList).not.toHaveBeenCalled()
+    expect(Object.keys(mockDispatch.mock.calls[0][0].data)).toEqual(['b', 'a'])
+    expect(
+      Object.values(mockDispatch.mock.calls[1][0].data)
+        .map((song) => song.id)
+        .sort(),
+    ).toEqual(['a', 'b'])
   })
 
   describe('Shuffle action', () => {

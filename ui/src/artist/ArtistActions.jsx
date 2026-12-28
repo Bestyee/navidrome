@@ -17,6 +17,8 @@ import ShareIcon from '@material-ui/icons/Share'
 import CloudDownloadOutlinedIcon from '@material-ui/icons/CloudDownloadOutlined'
 import { IoIosRadio } from 'react-icons/io'
 import { playShuffle, playTopSongs } from './actions.js'
+import { playTracks, shuffleTracks } from '../actions/player'
+import { useLabels } from '../immersive/preferences'
 import { playSimilar } from '../common/playbackActions.js'
 import {
   openShareMenu,
@@ -64,7 +66,8 @@ const LoadingButton = ({ loading, icon, ...rest }) => (
   </Button>
 )
 
-const ArtistActions = ({ className, record, ...rest }) => {
+const ArtistActions = ({ className, record, tracks, ...rest }) => {
+  const t = useLabels()
   const dispatch = useDispatch()
   const translate = useTranslate()
   const dataProvider = useDataProvider()
@@ -129,6 +132,17 @@ const ArtistActions = ({ className, record, ...rest }) => {
       className={`${className} ${classes.toolbar}`}
       {...sanitizeListRestProps(rest)}
     >
+      {tracks && (
+        <Button
+          label={t('playAll')}
+          className={classes.button}
+          size={isMobile ? 'small' : 'medium'}
+          disabled={isLoading || !tracks.ids.length}
+          onClick={() => dispatch(playTracks(tracks.data, tracks.ids))}
+        >
+          <PlayArrowIcon />
+        </Button>
+      )}
       <LoadingButton
         onClick={handlePlay}
         label={translate('resources.artist.actions.topSongs')}
@@ -139,11 +153,15 @@ const ArtistActions = ({ className, record, ...rest }) => {
         icon={<PlayArrowIcon />}
       />
       <LoadingButton
-        onClick={handleShuffle}
+        onClick={
+          tracks
+            ? () => dispatch(shuffleTracks(tracks.data, tracks.ids))
+            : handleShuffle
+        }
         label={translate('resources.artist.actions.shuffle')}
         className={classes.button}
         size={isMobile ? 'small' : 'medium'}
-        disabled={isLoading}
+        disabled={isLoading || tracks?.ids.length === 0}
         loading={loadingAction === 'shuffle'}
         icon={<ShuffleIcon />}
       />
@@ -186,6 +204,7 @@ const ArtistActions = ({ className, record, ...rest }) => {
 }
 
 ArtistActions.propTypes = {
+  tracks: PropTypes.object,
   className: PropTypes.string,
   record: PropTypes.object.isRequired,
 }
