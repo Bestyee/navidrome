@@ -1,4 +1,4 @@
-# OpenLib 家庭音乐库使用与恢复
+# Navidrome 家庭音乐库使用与恢复
 
 **在家听歌**　电脑保持开机、已登录 Windows 且未睡眠。手机、平板或其他电脑连到同一台中兴 F50 的主 Wi-Fi，在浏览器打开 **[http://navidrome.local/](http://navidrome.local/)**，用 Navidrome 账号登录。建议收藏这个地址。安卓和 iPhone 均已实测播放成功。
 
@@ -8,19 +8,19 @@
 
 | 用途 | 地址 | 页面 |
 | --- | --- | --- |
-| 家中首选 | [http://navidrome.local/](http://navidrome.local/) | OpenLib，自动跳转到 `/app/` |
-| 家中备用 | `http://<电脑的 WLAN IPv4 地址>:4534/app/` | OpenLib，适合排查域名解析 |
-| 电脑本机 | [http://127.0.0.1:4534/app/](http://127.0.0.1:4534/app/) | OpenLib，离开 F50 仍可在电脑上使用 |
+| 家中首选 | [http://navidrome.local/](http://navidrome.local/) | 定制前端，自动跳转到 `/app/` |
+| 家中备用 | `http://<电脑的 WLAN IPv4 地址>:4534/app/` | 定制前端，适合排查域名解析 |
+| 电脑本机 | [http://127.0.0.1:4534/app/](http://127.0.0.1:4534/app/) | 定制前端，离开 F50 仍可在电脑上使用 |
 | 电脑本机 | [http://127.0.0.1:4533/app/](http://127.0.0.1:4533/app/) | 官方网页，可单独检查后端 |
 | 外出 | `tailscale serve status` 显示的 `https://…ts.net/` | 官方网页，限获准的 Tailscale 设备 |
 
-不同地址可能需要分别登录，使用同一 Navidrome 账号即可共享曲库、歌单和收藏。播放器偏好保存在各浏览器中。OpenLib 在视口宽度小于 810 个 CSS 像素时沿用原版播放器，手机竖屏没有桌面黑胶界面是正常现象。
+不同地址可能需要分别登录，使用同一 Navidrome 账号即可共享曲库、歌单和收藏。播放器偏好保存在各浏览器中。定制前端在视口宽度小于 810 个 CSS 像素时沿用原版播放器，手机竖屏没有桌面黑胶界面是正常现象。
 
 ## 音乐走哪条路
 
 ```text
 在家   手机或平板 → F50 Wi-Fi → 电脑 WLAN 地址的 TCP 80 或 TCP 4534
-                       → OpenLib (127.0.0.1:4534) → Navidrome (127.0.0.1:4533) → 曲库
+                       → 定制前端 (127.0.0.1:4534) → Navidrome 后端 (127.0.0.1:4533) → 曲库
 
 外出   手机或平板 → Tailscale Serve HTTPS → Navidrome (127.0.0.1:4533) → 曲库
 ```
@@ -35,6 +35,8 @@
 - 两个入口分别运行 `.local/f50-lan/f50.cjs`，约每 10 秒检查 WLAN、SSID、接入点 BSSID 和 `192.168.0.0/24` 网段。条件不符会停止局域网监听。更换热点、无线频段或网段后，要核对这些条件及防火墙规则。
 - 域名入口通过 `@homebridge/ciao` 发布 mDNS 名称 `navidrome.local`，指向当前 WLAN IPv4。HTTP 默认使用 80 端口。两个入口各自校验 Host 和 Origin，请用上表的完整地址。电脑的 Windows 系统代理和 Clash Verge 为 `navidrome.local` 设置了直连例外。
 - 家庭入口使用明文 HTTP，仅在可信的私人 Wi-Fi 使用。不要把这些端口映射到公网。Windows 仍将 F50 识别为公用网络。下列入站允许规则适用于公用和专用配置文件，均限定为指定的 Node 可执行文件、WLAN 接口和来源 `192.168.0.0/24`。
+
+`OpenLib` 是本机存放多个开源项目的父目录名。下文按原样列出含此前缀的防火墙规则、计划任务和文件名，方便在 Windows 中查找。
 
 | Windows 防火墙规则 | 本地端口 | 本地地址 |
 | --- | --- | --- |
@@ -81,7 +83,7 @@ Get-NetIPAddress -InterfaceAlias WLAN -AddressFamily IPv4 |
 Get-NetFirewallRule -Name 'OpenLib-F50-*' | Format-Table Name, Enabled, Action
 curl.exe --noproxy "*" -fsS -o NUL -w "Backend %{http_code}\n" http://127.0.0.1:4533/app/
 curl.exe --noproxy "*" -fsS -w "\n" http://127.0.0.1:4534/openlib/health
-curl.exe --noproxy "*" -fsS -o NUL -w "OpenLib %{http_code}\n" http://127.0.0.1:4534/app/
+curl.exe --noproxy "*" -fsS -o NUL -w "Navidrome UI %{http_code}\n" http://127.0.0.1:4534/app/
 curl.exe --noproxy "*" -fsSL -o NUL -w "LAN %{http_code} %{remote_ip}\n" http://navidrome.local/
 Get-Content .local\f50-lan\navidrome-local\http.log -Tail 10
 ```
