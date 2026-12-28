@@ -9,13 +9,16 @@ export const fonts = {
 export const defaults = {
   mode: 'vinyl',
   font: 'sans',
-  size: 26,
+  size: null,
+  fullscreenSize: null,
   color: '#fbf7f1',
   motion: true,
   offset: 0,
 }
 const key = () =>
   'openlib:player:v1:' + (localStorage.getItem('userId') || 'local')
+const lyricSize = (value) =>
+  Number.isInteger(value) && value >= 16 && value <= 42 ? value : null
 export function readPreferences() {
   try {
     const p = JSON.parse(localStorage.getItem(key()))
@@ -23,10 +26,8 @@ export function readPreferences() {
     return {
       mode: [...layouts, 'native'].includes(p.mode) ? p.mode : defaults.mode,
       font: Object.hasOwn(fonts, p.font) ? p.font : defaults.font,
-      size:
-        Number.isInteger(p.size) && p.size >= 16 && p.size <= 42
-          ? p.size
-          : defaults.size,
+      size: lyricSize(p.size),
+      fullscreenSize: lyricSize(p.fullscreenSize),
       color: /^#[a-f0-9]{6}$/i.test(p.color) ? p.color : defaults.color,
       motion: p.motion !== false,
       offset:

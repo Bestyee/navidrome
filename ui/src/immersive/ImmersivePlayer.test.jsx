@@ -416,6 +416,111 @@ it('closes immediately when there is no slide transition', () => {
   view.rerender(stage(null))
   expect(screen.queryByRole('region')).toBeNull()
 })
+it('resizes lyrics with the viewport until a manual size is chosen and lets the listener resume auto sizing', () => {
+  const resize = (width, height) => {
+    vi.stubGlobal('innerWidth', width)
+    vi.stubGlobal('innerHeight', height)
+    fireEvent(window, new Event('resize'))
+  }
+  try {
+    resize(1920, 945)
+    show()
+    const stage = screen.getByRole('region')
+    const size = () => stage.style.getPropertyValue('--ol-size')
+    expect(size()).toBe('26px')
+    resize(3840, 2160)
+    expect(size()).toBe('42px')
+    fireEvent.click(
+      screen.getByRole('button', { name: labels.openlib.zh.adjust }),
+    )
+    fireEvent.change(
+      screen.getByRole('slider', { name: labels.openlib.zh.size }),
+      {
+        target: { value: '30' },
+      },
+    )
+    resize(810, 600)
+    expect(size()).toBe('30px')
+    fireEvent.click(
+      screen.getByRole('button', { name: labels.openlib.zh.autoSize }),
+    )
+    expect(size()).toBe('18px')
+    expect(readPreferences().size).toBeNull()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+it('auto sizes fullscreen lyrics independently of the saved window size and remembers both overrides', () => {
+  vi.stubGlobal('innerWidth', 1920)
+  vi.stubGlobal('innerHeight', 1080)
+  const click = (key) =>
+    fireEvent.click(
+      screen.getByRole('button', { name: labels.openlib.zh[key] }),
+    )
+  const chooseSize = (value, key) => {
+    click('adjust')
+    fireEvent.change(
+      screen.getByRole('slider', { name: labels.openlib.zh[key] }),
+      {
+        target: { value },
+      },
+    )
+    click('close')
+  }
+  const size = () =>
+    screen.getByRole('region').style.getPropertyValue('--ol-size')
+  try {
+    const { view } = show()
+    chooseSize('23', 'size')
+    click('expand')
+    expect(size()).toBe('30px')
+    vi.stubGlobal('innerHeight', 901)
+    fireEvent(window, new Event('resize'))
+    expect(size()).toBe('29px')
+    vi.stubGlobal('innerHeight', 1080)
+    fireEvent(window, new Event('resize'))
+    chooseSize('32', 'fullscreenSize')
+    click('shrink')
+    expect(size()).toBe('23px')
+    view.unmount()
+    show()
+    click('expand')
+    expect(size()).toBe('32px')
+    click('adjust')
+    click('autoSize')
+    expect(size()).toBe('30px')
+    expect(readPreferences().size).toBe(23)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+it('colors the player from the dominant visible cover hue and clears it on a missing cover', () => {
+  const context = vi
+    .spyOn(HTMLCanvasElement.prototype, 'getContext')
+    .mockReturnValue({
+      drawImage: vi.fn(),
+      getImageData: () => ({
+        data: new Uint8ClampedArray([
+          0, 0, 255, 255, 220, 25, 25, 255, 255, 50, 50, 255, 0, 0, 255, 0, 0,
+          0, 255, 0,
+        ]),
+      }),
+    })
+  try {
+    const { view, stage } = show()
+    const tint = (name) =>
+      screen.getByRole('region').style.getPropertyValue(name)
+    fireEvent.load(document.querySelector('.ol-record img'))
+    expect(tint('--ol-tint')).toMatch(/^hsl\(0 /)
+    expect(tint('--ol-accent')).toMatch(/^hsl\(240 /)
+    view.rerender(stage('other', lyrics))
+    fireEvent.error(document.querySelector('.ol-record img'))
+    expect(tint('--ol-tint')).toBe('')
+    expect(tint('--ol-accent')).toBe('')
+  } finally {
+    context.mockRestore()
+  }
+})
 it('persists layout and text size, and closes settings independently', () => {
   const { onClose } = show()
   fireEvent.click(screen.getByText(labels.openlib.zh.text))

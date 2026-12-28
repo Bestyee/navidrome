@@ -13,6 +13,7 @@ import {
 } from 'react-icons/ri'
 import subsonic from '../subsonic'
 import { Lyrics } from './Lyrics'
+import { coverTint } from './coverTint'
 import { AlbumLink, ArtistLinks } from './TrackLinks'
 import {
   readPreferences,
@@ -32,8 +33,30 @@ function Icon({ label, icon: IconComponent, ...props }) {
   )
 }
 
-function Settings({ prefs, change, close }) {
+function viewportLyricSize(full) {
+  const { innerHeight: height, innerWidth: width } = window
+  const base = Math.min(height * 0.028, width * 0.023)
+  const size = full
+    ? Math.max(base, Math.min(width * 0.015, height * 0.032))
+    : base
+  return Math.max(18, Math.min(42, Math.round(size)))
+}
+
+function useLyricSize(size, full) {
+  const [autoSize, setAutoSize] = useState(() => viewportLyricSize(full))
+  useLayoutEffect(() => {
+    if (size != null) return
+    const resize = () => setAutoSize(viewportLyricSize(full))
+    resize()
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [size, full])
+  return size ?? autoSize
+}
+
+function Settings({ prefs, size, sizeKey, change, close }) {
   const t = useLabels()
+  const autoSize = prefs[sizeKey] == null
   const field = (key) => ({
     value: prefs[key],
     onChange: (e) => change({ [key]: e.target.value }),
@@ -54,17 +77,26 @@ function Settings({ prefs, change, close }) {
           ))}
         </select>
       </label>
-      <label>
-        {t('size')}
-        <output>{prefs.size} px</output>
+      <div>
+        <label htmlFor="ol-size">{t(sizeKey)}</label>
+        <output htmlFor="ol-size">{size} px</output>
+        <button
+          type="button"
+          className="ol-auto-size"
+          aria-pressed={autoSize}
+          onClick={() => change({ [sizeKey]: autoSize ? size : null })}
+        >
+          {t('autoSize')}
+        </button>
         <input
+          id="ol-size"
           type="range"
           min="16"
           max="42"
-          value={prefs.size}
-          onChange={(e) => change({ size: e.target.valueAsNumber })}
+          value={size}
+          onChange={(e) => change({ [sizeKey]: e.target.valueAsNumber })}
         />
-      </label>
+      </div>
       <label>
         {t('color')}
         <input type="color" {...field('color')} />
@@ -96,28 +128,31 @@ function Settings({ prefs, change, close }) {
   )
 }
 
-function Artwork({ track, playing }) {
+function Artwork({ track, playing, hidden, onTint }) {
   const [failed, setFailed] = useState(false)
   const src = track.song.album
     ? subsonic.getCoverArtUrl({ ...track.song, id: track.trackId }, 900)
     : track.cover
+  const cover = !failed && src && (
+    <img
+      hidden={hidden}
+      draggable="false"
+      src={src}
+      alt=""
+      onLoad={(e) => onTint(coverTint(e.currentTarget))}
+      onError={() => {
+        setFailed(true)
+        onTint(undefined)
+      }}
+    />
+  )
+  if (hidden) return cover || null
   return (
     <div
       className={'ol-turntable' + (playing ? ' ol-spinning' : '')}
       aria-hidden="true"
     >
-      <div className="ol-record">
-        {!failed && src ? (
-          <img
-            draggable="false"
-            src={src}
-            alt=""
-            onError={() => setFailed(true)}
-          />
-        ) : (
-          <RiMusic2Line />
-        )}
-      </div>
+      <div className="ol-record">{cover || <RiMusic2Line />}</div>
       <svg className="ol-arm" viewBox="0 0 280 112" fill="none">
         <defs>
           <linearGradient id="ol-steel" x2="0" y2="1">
@@ -253,6 +288,8 @@ function FocusExit({ visible, onExit }) {
 function PlayerDetails({ audio, track, onClose, panel, closing }) {
   const t = useLabels()
   const [prefs, setPrefs] = useState(readPreferences)
+  const [palette, setPalette] = useState(null)
+  const tint = palette?.id === track.trackId ? palette?.colors : null
   const [playing, setPlaying] = useState(false)
   const [settings, setSettings] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -265,6 +302,8 @@ function PlayerDetails({ audio, track, onClose, panel, closing }) {
   )
   const focusButton = useRef(null)
   const [full, setFull] = useState(Boolean(document.fullscreenElement))
+  const sizeKey = full ? 'fullscreenSize' : 'size'
+  const size = useLyricSize(prefs[sizeKey], full)
   const idle = usePlayerIdle(
     focused ? 'focus' : full ? 'fullscreen' : null,
     panel,
@@ -370,7 +409,9 @@ function PlayerDetails({ audio, track, onClose, panel, closing }) {
       aria-label={focused ? t('focus') : t('title')}
       style={{
         top: focused || full ? 0 : appBarBottom,
-        '--ol-size': prefs.size + 'px',
+        '--ol-size': size + 'px',
+        '--ol-tint': tint?.primary,
+        '--ol-accent': tint?.accent,
         '--ol-color': prefs.color,
         '--ol-font': fonts[prefs.font],
       }}
@@ -441,14 +482,20 @@ function PlayerDetails({ audio, track, onClose, panel, closing }) {
       {settings && (
         <Settings
           prefs={prefs}
+          size={size}
+          sizeKey={sizeKey}
           change={change}
           close={() => setSettings(false)}
         />
       )}
       <div className="ol-content" ref={content}>
-        {artwork && (
-          <Artwork key={track.trackId} track={track} playing={playing} />
-        )}
+        <Artwork
+          key={track.trackId}
+          track={track}
+          playing={playing}
+          hidden={!artwork}
+          onTint={(colors) => setPalette({ id: track.trackId, colors })}
+        />
         <div className="ol-info">
           <div className="ol-meta">
             <h1 title={song.title}>{song.title}</h1>
@@ -465,7 +512,7 @@ function PlayerDetails({ audio, track, onClose, panel, closing }) {
             key={track.trackId}
             track={track}
             audio={audio}
-            prefs={prefs}
+            prefs={{ ...prefs, size }}
           />
         </div>
       </div>
